@@ -30,6 +30,7 @@ export default function PublicShop() {
   const [done, setDone] = useState<Done | null>(null)
   const [minePhone, setMinePhone] = useState('')
   const [mine, setMine] = useState<Mine[] | null>(null)
+  const [zoom, setZoom] = useState<number | null>(null)
   const [loy, setLoy] = useState<{ stamps: number; goal: number; found: boolean; name?: string } | null>(null)
 
   useEffect(() => {
@@ -72,6 +73,7 @@ export default function PublicShop() {
   const topAds = data.ads.filter((a) => a.placement !== 'after_booking')
   const afterAds = data.ads.filter((a) => a.placement === 'after_booking')
   const loyalty = shop.loyalty
+  const gallery = (Array.isArray(shop.gallery) ? shop.gallery : []).filter((u) => safeHttps(u))
   const discount = coupon?.ok ? coupon.discount : 0
 
   const reset = () => { setStep(1); setSvc(null); setPro(null); setDate(null); setTime(null); setDone(null); setCoupon(null); setForm((f) => ({ ...f, note: '', coupon: '' })) }
@@ -171,6 +173,28 @@ export default function PublicShop() {
       )}
 
       {topAds.length > 0 && <AdsRow ads={topAds} />}
+
+      {gallery.length > 0 && (
+        <section className="mx-auto max-w-6xl px-5 pt-10">
+          <h2 className="font-display text-3xl">Nossos trabalhos</h2>
+          <div className="snap-row no-scrollbar mt-4 pb-1">
+            {gallery.map((u, i) => (
+              <button key={u} onClick={() => setZoom(i)} className="h-56 w-44 overflow-hidden rounded-2xl sm:h-72 sm:w-56">
+                <img src={u} alt={`Foto ${i + 1}`} loading="lazy" className="h-full w-full object-cover transition hover:scale-105" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {zoom != null && gallery[zoom] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" onClick={() => setZoom(null)}>
+          <img src={gallery[zoom]} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
+          {gallery.length > 1 && <>
+            <button aria-label="Anterior" className="absolute left-3 grid h-12 w-12 place-items-center rounded-full bg-white/15 text-white" onClick={(e) => { e.stopPropagation(); setZoom((zoom - 1 + gallery.length) % gallery.length) }}><ChevronLeft /></button>
+            <button aria-label="Próxima" className="absolute right-3 grid h-12 w-12 place-items-center rounded-full bg-white/15 text-white" onClick={(e) => { e.stopPropagation(); setZoom((zoom + 1) % gallery.length) }}><ChevronRight /></button>
+          </>}
+        </div>
+      )}
 
       {/* agendamento */}
       <section id="agendar" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-10">

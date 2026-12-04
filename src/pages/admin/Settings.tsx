@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Copy, Download, ExternalLink, LogOut } from 'lucide-react'
+import { Copy, Download, ExternalLink, ImagePlus, LogOut } from 'lucide-react'
 import { supabase, errText, uploadImage } from '../../lib/supabase'
 import type { BookingCfg, Day, Shop } from '../../lib/types'
 import { CURRENCIES, LOCALES, money, shopUrl, slugify, TIMEZONES, WD } from '../../lib/utils'
@@ -14,6 +14,7 @@ export function Aparencia() {
   const { shop, save } = useShop()
   const [f, setF] = useState({ name: shop.name, tagline: shop.tagline, about: shop.about, logo_url: shop.logo_url, cover_url: shop.cover_url, theme: { ...shop.theme } })
   const [up, setUp] = useState<string | null>(null)
+  const [gallery, setGallery] = useState<string[]>(Array.isArray(shop.gallery) ? shop.gallery : [])
   const pick = (k: 'logo_url' | 'cover_url') => async (file: File) => {
     setUp(k); try { setF((x) => ({ ...x, [k]: null })); const url = await uploadImage(shop.id, file, k === 'logo_url' ? 'logo' : 'capa'); setF((x) => ({ ...x, [k]: url })) } catch (e) { toast(errText(e), 'err') } setUp(null)
   }
@@ -38,7 +39,36 @@ export function Aparencia() {
               </div></div>
             <div><div className="mb-2 text-sm font-semibold text-zinc-300">Tema da página do cliente</div>
               <div className="flex gap-2">{(['dark', 'light'] as const).map((m) => <button key={m} onClick={() => setF({ ...f, theme: { ...f.theme, mode: m } })} className={`h-11 rounded-xl border px-5 font-semibold ${f.theme.mode === m ? 'border-brand bg-brand/15 text-white' : 'border-white/10 text-zinc-400'}`}>{m === 'dark' ? 'Escuro' : 'Claro'}</button>)}</div></div>
-            <div><Button disabled={!!up} onClick={() => save({ name: f.name.trim() || shop.name, tagline: f.tagline, about: f.about, logo_url: f.logo_url, cover_url: f.cover_url, theme: f.theme })}>Salvar aparência</Button></div>
+            <div>
+              <div className="mb-1 text-sm font-semibold text-zinc-300">Galeria de fotos <span className="font-normal text-zinc-500">({gallery.length}/12)</span></div>
+              <p className="mb-3 text-xs text-zinc-500">Cortes, barbas, o ambiente da barbearia. Aparece na página do cliente como "Nossos trabalhos".</p>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {gallery.map((u, i) => (
+                  <div key={u} className="group relative aspect-square overflow-hidden rounded-xl bg-white/5">
+                    <img src={u} alt="" className="h-full w-full object-cover" />
+                    <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 p-1">
+                      <button className="px-2 text-sm text-white disabled:opacity-30" disabled={i === 0} onClick={() => setGallery(swap(gallery, i, i - 1))} aria-label="Mover para a esquerda">‹</button>
+                      <button className="px-2 text-xs font-bold text-red-300" onClick={() => setGallery(gallery.filter((x) => x !== u))}>Remover</button>
+                      <button className="px-2 text-sm text-white disabled:opacity-30" disabled={i === gallery.length - 1} onClick={() => setGallery(swap(gallery, i, i + 1))} aria-label="Mover para a direita">›</button>
+                    </div>
+                  </div>
+                ))}
+                {gallery.length < 12 && (
+                  <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed border-white/20 bg-white/5 text-center text-sm text-zinc-400 hover:border-brand">
+                    {up === 'gallery' ? 'Enviando…' : <span><ImagePlus className="mx-auto mb-1 h-6 w-6" />Adicionar fotos</span>}
+                    <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+                      const files = Array.from(e.target.files || []).slice(0, 12 - gallery.length); e.target.value = ''
+                      if (!files.length) return
+                      setUp('gallery')
+                      const urls: string[] = []
+                      for (const file of files) { try { urls.push(await uploadImage(shop.id, file, 'galeria')) } catch (err) { toast(errText(err), 'err') } }
+                      setGallery((g) => [...g, ...urls].slice(0, 12)); setUp(null)
+                    }} />
+                  </label>
+                )}
+              </div>
+            </div>
+            <div><Button disabled={!!up} onClick={() => save({ name: f.name.trim() || shop.name, tagline: f.tagline, about: f.about, logo_url: f.logo_url, cover_url: f.cover_url, theme: f.theme, gallery })}>Salvar aparência</Button></div>
           </div>
         </Card>
         <div className={`overflow-hidden rounded-3xl border border-white/10 ${f.theme.mode === 'light' ? 'bg-[#f5f3ef] text-zinc-900' : 'bg-[#121214] text-white'}`}>
@@ -54,6 +84,7 @@ export function Aparencia() {
     </>
   )
 }
+const swap = <T,>(a: T[], i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; return b }
 function hexRgb(h: string) { const n = parseInt((h || '#e11d48').slice(1), 16); return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}` }
 
 /* ---------------- horários ---------------- */

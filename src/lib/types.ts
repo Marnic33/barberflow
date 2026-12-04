@@ -12,7 +12,7 @@ export type Shop = {
   logo_url: string | null; cover_url: string | null; whatsapp: string; instagram: string; address: string; maps_url: string
   theme: Theme; locale: string; currency: string; timezone: string; country_code: string
   hours: { days: Day[] }; booking: BookingCfg; loyalty: Loyalty; messages?: Messages; client_message?: string
-  plan?: string; active?: boolean
+  gallery?: string[]; plan?: string; active?: boolean
 }
 export type Service = { id: string; shop_id?: string; name: string; description: string; duration_min: number; price: number; image_url: string | null; active?: boolean; sort: number }
 export type Professional = {

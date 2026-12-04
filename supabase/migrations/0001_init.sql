@@ -43,6 +43,7 @@ create table public.shops (
     "thanks":"Valeu pela visita, {nome}! 🙌 Você tem {selos} de {meta} selos no cartão fidelidade. Próximo horário: {link}",
     "comeback":"Sentimos sua falta, {nome}! Já faz um tempo desde o último corte. Bora agendar? {link}",
     "promo":"{nome}, tem promoção na {barbearia}! Confira e agende: {link}"}',
+  gallery jsonb not null default '[]',
   plan text not null default 'trial',
   active boolean not null default true,
   created_at timestamptz not null default now()
@@ -243,7 +244,7 @@ language sql stable security definer set search_path = public as $$
       'logo_url', s.logo_url, 'cover_url', s.cover_url, 'whatsapp', s.whatsapp, 'instagram', s.instagram,
       'address', s.address, 'maps_url', s.maps_url, 'theme', s.theme, 'locale', s.locale, 'currency', s.currency,
       'timezone', s.timezone, 'country_code', s.country_code, 'hours', s.hours, 'booking', s.booking,
-      'loyalty', s.loyalty, 'client_message', s.messages->>'client_booked'),
+      'loyalty', s.loyalty, 'gallery', s.gallery, 'client_message', s.messages->>'client_booked'),
     'services', coalesce((select json_agg(x order by x.sort, x.created_at) from (
       select id, name, description, duration_min, price, image_url, sort, created_at from services
       where shop_id = s.id and active) x), '[]'),
