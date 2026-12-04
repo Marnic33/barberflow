@@ -23,7 +23,7 @@ export async function uploadImage(shopId: string, file: File, name: string): Pro
   const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
   const path = `${shopId}/${name}-${Date.now()}.${ext}`
   const blob = await shrink(file)
-  const { error } = await supabase.storage.from('media').upload(path, blob, { upsert: true, contentType: blob.type })
+  const { error } = await supabase.storage.from('media').upload(path, blob, { upsert: false, contentType: blob.type })
   if (error) throw error
   return supabase.storage.from('media').getPublicUrl(path).data.publicUrl
 }
