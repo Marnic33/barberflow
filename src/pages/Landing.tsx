@@ -1,6 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarCheck, Gift, Megaphone, MessageCircle, Palette, Percent, Users, BarChart3 } from 'lucide-react'
+import { Check, CalendarCheck, Gift, Megaphone, MessageCircle, Palette, Percent, Users, BarChart3 } from 'lucide-react'
 import { Pole } from '../components/ui'
+import { supabase } from '../lib/supabase'
+import type { Plan, PlatformSettings } from '../lib/types'
+import { money, waLink } from '../lib/utils'
 
 const FEATURES = [
   [CalendarCheck, 'Agenda online 24h', 'O cliente escolhe serviço, barbeiro e horário pelo link. Sem conflito de horário.'],
@@ -14,6 +18,12 @@ const FEATURES = [
 ] as const
 
 export default function Landing() {
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [cfg, setCfg] = useState<PlatformSettings | null>(null)
+  useEffect(() => {
+    supabase.from('plans').select('*').eq('active', true).order('sort').then(({ data }) => setPlans((data as Plan[]) || []))
+    supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => setCfg(data as PlatformSettings))
+  }, [])
   return (
     <div className="min-h-screen bg-[#0b0b0d] text-zinc-200">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
@@ -42,6 +52,24 @@ export default function Landing() {
           ))}
         </div>
       </section>
+      {plans.length > 0 && (
+        <section id="precos" className="mx-auto max-w-6xl px-5 py-14">
+          <h2 className="font-display text-4xl text-white sm:text-5xl">Preço justo, sem fidelidade</h2>
+          <p className="mt-2 text-zinc-400">{cfg?.trial_days ? `${cfg.trial_days} dias grátis para testar tudo. ` : ''}Sem cartão para começar. Cancele quando quiser.</p>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {plans.map((p) => (
+              <div key={p.id} className={`rounded-3xl border p-6 ${p.id === 'pro' ? 'border-brand bg-brand/10' : 'border-white/10 bg-zinc-900/60'}`}>
+                <h3 className="font-display text-3xl text-white">{p.name}</h3>
+                <div className="mt-2 flex items-baseline gap-1"><span className="font-display text-5xl text-white">{money(p.price_month)}</span><span className="text-zinc-400">/mês</span></div>
+                <p className="text-sm text-zinc-400">ou {money(p.price_year)} por ano</p>
+                <ul className="mt-4 grid gap-2">{(p.features || []).map((f) => <li key={f} className="flex gap-2 text-zinc-300"><Check className="h-5 w-5 shrink-0 text-brand" />{f}</li>)}</ul>
+                <Link to="/admin?novo=1" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-brand font-bold text-white">Começar teste grátis</Link>
+              </div>
+            ))}
+          </div>
+          {cfg?.sales_whatsapp && <a href={waLink(cfg.sales_whatsapp, cfg.sales_message || 'Olá! Quero conhecer o BarberFlow.')} target="_blank" rel="noopener" className="mt-6 inline-flex h-12 items-center rounded-xl border border-white/15 px-5 font-bold text-white">Prefere falar com a gente? Chame no WhatsApp</a>}
+        </section>
+      )}
       <footer className="px-5 py-8 text-center text-sm text-zinc-500">BarberFlow</footer>
     </div>
   )

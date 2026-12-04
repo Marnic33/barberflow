@@ -13,7 +13,13 @@ export type Shop = {
   theme: Theme; locale: string; currency: string; timezone: string; country_code: string
   hours: { days: Day[] }; booking: BookingCfg; loyalty: Loyalty; messages?: Messages; client_message?: string
   gallery?: string[]; plan?: string; active?: boolean
+  status?: ShopStatus; shop_status?: ShopStatus; trial_ends_at?: string | null; paid_until?: string | null
+  billing_cycle?: 'monthly' | 'yearly'; billing_provider?: string | null; billing_doc?: string | null; billing_email?: string | null; admin_note?: string
 }
+export type ShopStatus = 'teste' | 'ativa' | 'atrasada' | 'bloqueada' | 'suspensa'
+export type Plan = { id: string; name: string; price_month: number; price_year: number; max_professionals: number | null; features: string[]; sort: number; active: boolean }
+export type PlatformSettings = { id: number; trial_days: number; grace_days: number; sales_whatsapp: string; pix_key: string; sales_message: string }
+export type Payment = { id: string; shop_id: string; provider: string; provider_payment_id: string | null; amount: number; months: number; note: string; paid_at: string }
 export type Service = { id: string; shop_id?: string; name: string; description: string; duration_min: number; price: number; image_url: string | null; active?: boolean; sort: number }
 export type Professional = {
   id: string; shop_id?: string; name: string; role: string; photo_url: string | null; whatsapp?: string

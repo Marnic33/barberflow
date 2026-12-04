@@ -67,6 +67,16 @@ export default function PublicShop() {
     <div className="grid min-h-screen place-items-center p-6 text-center"><div><h1 className="font-display text-4xl text-white">Barbearia não encontrada</h1><p className="mt-2 text-zinc-400">Confira o link com a barbearia.</p></div></div>
   )
 
+  if (shop.status === 'bloqueada' || shop.status === 'suspensa') return (
+    <div className="grid min-h-screen place-items-center bg-[#0b0b0d] p-6 text-center text-white">
+      <div className="max-w-md">
+        {shop.logo_url ? <img src={shop.logo_url} alt="" className="mx-auto h-20 w-20 rounded-2xl object-cover" /> : <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-brand font-display text-3xl">{initials(shop.name)}</div>}
+        <h1 className="mt-5 font-display text-4xl uppercase">{shop.name}</h1>
+        <p className="mt-3 text-zinc-400">O agendamento online está pausado no momento. Fale direto com a barbearia para marcar seu horário.</p>
+        {shop.whatsapp && <a href={waLink(shop.whatsapp, 'Olá! Quero agendar um horário.', shop.country_code)} target="_blank" rel="noopener" className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-600 px-5 font-bold"><MessageCircle className="h-5 w-5" />Chamar no WhatsApp</a>}
+      </div>
+    </div>
+  )
   const light = shop.theme?.mode === 'light'
   const showPrice = shop.booking.show_prices !== false
   const dayInfo = shop.hours.days[parseYmd(today).getDay()]

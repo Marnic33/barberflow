@@ -22,3 +22,23 @@ VITE_SUPABASE_ANON_KEY=...
 
 ## Supabase Auth
 Em Authentication › URL Configuration, coloque a URL da Vercel em **Site URL** e `https://SEU-DOMINIO/admin` em Redirect URLs.
+
+## Cobrança do SaaS
+Rode as migrações em ordem: `0001` → `0005`. Para virar administrador da plataforma (painel `/super`):
+```sql
+insert into public.platform_admins (user_id) select id from auth.users where email = 'SEU-EMAIL';
+```
+
+Variáveis na Vercel (Settings › Environment Variables):
+| Variável | Para quê |
+|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | obrigatória para checkout e webhooks (Supabase › Settings › API Keys › secret) |
+| `APP_URL` | endereço do app, ex.: `https://barberflow.com.br` |
+| `ASAAS_API_KEY`, `ASAAS_ENV` (`sandbox` ou `production`), `ASAAS_WEBHOOK_TOKEN` | Asaas |
+| `MP_ACCESS_TOKEN` | Mercado Pago (Access Token de produção ou teste) |
+
+Webhooks:
+- Asaas › Integrações › Webhooks: `https://SEU-DOMINIO/api/webhooks/asaas`, eventos de cobrança, token = `ASAAS_WEBHOOK_TOKEN`.
+- Mercado Pago › Suas integrações › Webhooks: `https://SEU-DOMINIO/api/webhooks/mercadopago`, eventos Pagamentos e Planos/assinaturas.
+
+Sem chaves, o app funciona só com venda direta: o barbeiro vê a chave Pix e o WhatsApp de vendas, e você registra o pagamento no `/super`.

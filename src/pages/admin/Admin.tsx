@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
-import { BarChart3, CalendarDays, Copy, ExternalLink, Gift, LogOut, Megaphone, MessageCircle, Palette, Scissors, Settings, Tag, Users, UserSquare2, Clock } from 'lucide-react'
+import { BarChart3, CalendarDays, Copy, CreditCard, ExternalLink, Gift, LogOut, Megaphone, MessageCircle, Palette, Scissors, Settings, Shield, Tag, Users, UserSquare2, Clock } from 'lucide-react'
 import { supabase, errText } from '../../lib/supabase'
 import type { Shop } from '../../lib/types'
-import { hexToRgb, shopUrl, slugify } from '../../lib/utils'
+import { hexToRgb, nowIn, parseYmd, shopUrl, slugify } from '../../lib/utils'
 import { Button, Card, Field, Input, toast } from '../../components/ui'
 import Agenda from './Agenda'
 import Clientes from './Clientes'
@@ -12,8 +12,9 @@ import { Servicos, Equipe } from './Catalog'
 import { Promocoes, Fidelidade, Propaganda, Mensagens } from './Marketing'
 import { Aparencia, Horarios, Config } from './Settings'
 import Relatorios from './Relatorios'
+import Assinatura from './Assinatura'
 
-type Ctx = { shop: Shop; save: (p: Partial<Shop>) => Promise<boolean>; reload: () => Promise<void> }
+type Ctx = { shop: Shop; save: (p: Partial<Shop>) => Promise<boolean>; reload: () => Promise<void>; isSuper: boolean }
 const ShopCtx = createContext<Ctx | null>(null)
 export const useShop = () => useContext(ShopCtx)!
 
@@ -21,12 +22,13 @@ const NAV = [
   ['agenda', 'Agenda', CalendarDays], ['clientes', 'Clientes', Users], ['servicos', 'Serviços', Scissors],
   ['equipe', 'Equipe', UserSquare2], ['horarios', 'Horários', Clock], ['promocoes', 'Promoções', Tag],
   ['fidelidade', 'Fidelidade', Gift], ['whatsapp', 'WhatsApp', MessageCircle], ['propaganda', 'Propaganda', Megaphone],
-  ['aparencia', 'Aparência', Palette], ['relatorios', 'Relatórios', BarChart3], ['config', 'Configurações', Settings],
+  ['aparencia', 'Aparência', Palette], ['relatorios', 'Relatórios', BarChart3], ['assinatura', 'Assinatura', CreditCard], ['config', 'Configurações', Settings],
 ] as const
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [shop, setShop] = useState<Shop | null | undefined>(undefined)
+  const [isSuper, setIsSuper] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -35,7 +37,9 @@ export default function Admin() {
   }, [])
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('shops').select('*').order('created_at').limit(1)
+    const uid = (await supabase.auth.getUser()).data.user?.id
+    supabase.from('platform_admins').select('user_id').eq('user_id', uid || '').maybeSingle().then(({ data }) => setIsSuper(Boolean(data)))
+    const { data, error } = await supabase.from('shops').select('*, shop_status').eq('owner_id', uid || '').order('created_at').limit(1)
     if (error) { toast(errText(error), 'err'); setShop(null); return }
     setShop((data?.[0] as Shop) || null)
   }, [])
@@ -44,7 +48,7 @@ export default function Admin() {
 
   const save = async (p: Partial<Shop>) => {
     if (!shop) return false
-    const { data, error } = await supabase.from('shops').update(p).eq('id', shop.id).select().single()
+    const { data, error } = await supabase.from('shops').update(p).eq('id', shop.id).select('*, shop_status').single()
     if (error) { toast(errText(error), 'err'); return false }
     setShop(data as Shop); toast('Salvo'); return true
   }
@@ -55,7 +59,7 @@ export default function Admin() {
   if (!shop) return <Onboarding userName={session.user.user_metadata?.name || ''} onDone={load} />
 
   return (
-    <ShopCtx.Provider value={{ shop, save, reload: load }}>
+    <ShopCtx.Provider value={{ shop, save, reload: load, isSuper }}>
       <Layout>
         <Routes>
           <Route index element={<Navigate to="agenda" replace />} />
@@ -71,6 +75,7 @@ export default function Admin() {
           <Route path="aparencia" element={<Aparencia />} />
           <Route path="relatorios" element={<Relatorios />} />
           <Route path="config" element={<Config />} />
+          <Route path="assinatura" element={<Assinatura />} />
           <Route path="*" element={<Navigate to="agenda" replace />} />
         </Routes>
       </Layout>
@@ -78,10 +83,30 @@ export default function Admin() {
   )
 }
 
+function BillingBanner() {
+  const { shop } = useShop()
+  const st = shop.shop_status
+  const today = nowIn(shop.timezone).date
+  const left = shop.trial_ends_at ? Math.round((parseYmd(shop.trial_ends_at).getTime() - parseYmd(today).getTime()) / 864e5) : 0
+  if (st === 'ativa' || !st) return null
+  if (st === 'teste' && left > 7) return null
+  const msg = st === 'teste' ? `Teste grátis: ${left <= 0 ? 'termina hoje' : `faltam ${left} dia(s)`}. Assine para não parar a agenda online.`
+    : st === 'atrasada' ? 'Pagamento em atraso. A agenda online será pausada em breve.'
+    : st === 'suspensa' ? 'Conta suspensa. Fale com o suporte do BarberFlow.'
+    : 'Agenda online pausada: a assinatura venceu. Seus dados estão guardados.'
+  const red = st !== 'teste'
+  return (
+    <div className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${red ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>
+      <span className="font-semibold">{msg}</span>
+      {st !== 'suspensa' && <NavLink to="/admin/assinatura" className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-zinc-900">Assinar agora</NavLink>}
+    </div>
+  )
+}
+
 const Splash = () => <div className="grid min-h-screen place-items-center text-zinc-500">Carregando…</div>
 
 function Layout({ children }: { children: React.ReactNode }) {
-  const { shop } = useShop()
+  const { shop, isSuper } = useShop()
   const loc = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
   const link = shopUrl(shop.slug)
@@ -103,11 +128,12 @@ function Layout({ children }: { children: React.ReactNode }) {
           <div className="hidden lg:mt-4 lg:grid lg:gap-2 lg:border-t lg:border-white/10 lg:pt-4">
             <a href={link} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold text-zinc-300 hover:bg-white/5"><ExternalLink className="h-[18px] w-[18px]" />Ver página do cliente</a>
             <button onClick={copy} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-zinc-300 hover:bg-white/5"><Copy className="h-[18px] w-[18px]" />Copiar link</button>
+            {isSuper && <a href="/super" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold text-amber-300 hover:bg-white/5"><Shield className="h-[18px] w-[18px]" />Painel SaaS</a>}
             <button onClick={() => supabase.auth.signOut()} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-zinc-500 hover:bg-white/5"><LogOut className="h-[18px] w-[18px]" />Sair</button>
           </div>
         </nav>
       </aside>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10"><BillingBanner />{children}</main>
     </div>
   )
 }
