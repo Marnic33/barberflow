@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --brand: 225 29 72; color-scheme: dark; }
+html, body { background: #0b0b0d; color: #e4e4e7; font-family: Manrope, system-ui, sans-serif; }
+* { min-width: 0; }
+.pole-stripes { animation: pole 2.6s linear infinite; }
+@keyframes pole { to { transform: translateY(-80px); } }
+@media (prefers-reduced-motion: reduce) { .pole-stripes { animation: none; } }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.snap-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.snap-row > * { scroll-snap-align: start; flex: none; }
+
+/* página pública em modo claro */
+.light-shop { color-scheme: light; background: #f5f3ef; color: #18181b; }
+.light-shop .pub-card { background: #fff; border-color: #e7e2d9; }
+.light-shop .pub-soft { background: #f5f3ef; border-color: #e7e2d9; color: #18181b; }
+.light-shop .pub-mute { color: #6b6760; }
+.light-shop .pub-input { background: #fff; border-color: #ddd6ca; color: #18181b; }
